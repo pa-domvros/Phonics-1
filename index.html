@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CVC Substitutions</title>
+  <style>
+    :root{--ink:#1f2937;--bg:#f8fafc;--card:#fff;--line:#11182722;--accent:#7c3aed;--good:#16a34a;--bad:#dc2626}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+    header{display:flex;align-items:center;gap:12px;padding:14px 18px;background:#fff;border-bottom:1px solid #e5e7eb}
+    header h1{margin:0;font-size:clamp(18px,3.8vw,30px)}
+    header small{opacity:.8}
+
+    .wrap{max-width:1100px;margin:16px auto;padding:0 12px}
+
+    .sheet{display:grid;grid-template-columns:1fr;gap:16px}
+    @media(min-width:900px){.sheet{grid-template-columns:1fr 1fr}}
+
+    .card{background:var(--card);border:2px solid #e5e7eb;border-radius:14px;padding:12px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+    .prompt{font-weight:700;line-height:1.2}
+    .boxes{display:flex;gap:8px;margin-top:6px}
+    .box{width:70px;height:70px;border:3px solid #1f293722;border-radius:10px;display:grid;place-items:center}
+    .box input{width:100%;height:100%;border:0;outline:0;text-align:center;font-weight:900;font-size:40px;text-transform:uppercase;background:transparent}
+
+    .pic{width:90px;height:90px;display:grid;place-items:center;border:2px dashed #e5e7eb;border-radius:12px;font-size:48px}
+
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+    button{border:0;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer}
+    .primary{background:var(--accent);color:#fff}
+    .ghost{background:#eef2ff}
+    .tiny{font-size:12px;opacity:.8}
+
+    .result{font-weight:800;margin-top:4px}
+    .good{color:var(--good)}
+    .bad{color:var(--bad)}
+
+    .grid-title{grid-column:1/-1;margin:0 0 -6px 2px;font-weight:800;opacity:.7}
+
+    footer{max-width:1100px;margin:14px auto 28px;padding:0 12px;color:#475569;text-align:center}
+  </style>
+</head>
+<body>
+  <header>
+    <h1> CVC Substitutions</h1>
+    <small>Using minimal pairs to teach Phonics</small>
+  </header>
+
+  <div class="wrap">
+    <div class="sheet" id="sheet"></div>
+    <footer>
+      Tip: Type letters in the boxes. Only the <b>first sound</b> should change. Press <kbd>Enter</kbd> in a card to check.
+    </footer>
+    <footer>
+      ✨✍️ Created by Panagiotis Domvros, English and Drama Teacher, All Rights Reserved ✍️✨
+    </footer>
+  </div>
+
+<script>
+// Data derived from the worksheet (base -> target + emoji).
+const ITEMS = [
+  { base:'lag', target:'bag', emoji:'🎒', clue:'If I can spell lag, I can spell:'},
+  { base:'ram', target:'jam', emoji:'🍓', clue:'If I can spell ram, I can spell:'},
+  { base:'tan', target:'van', emoji:'🚐', clue:'If I can spell tan, I can spell:'},
+  { base:'cap', target:'map', emoji:'🗺️', clue:'If I can spell cap, I can spell:'},
+  { base:'pat', target:'cat', emoji:'🐱', clue:'If I can spell pat, I can spell:'},
+  { base:'sad', target:'bad', emoji:'🙁', clue:'If I can spell sad, I can spell:'},
+  { base:'pan', target:'fan', emoji:'🌀', clue:'If I can spell pan, I can spell:'},
+  { base:'sap', target:'nap', emoji:'🛌', clue:'If I can spell sap, I can spell:'},
+  { base:'red', target:'bed', emoji:'🛏️', clue:'If I can spell red, I can spell:'},
+  { base:'log', target:'dog', emoji:'🐶', clue:'If I can spell log, I can spell:'},
+  { base:'fun', target:'sun', emoji:'☀️', clue:'If I can spell fun, I can spell:'},
+  { base:'hen', target:'pen', emoji:'🖊️', clue:'If I can spell hen, I can spell:'},
+  { base:'pup', target:'cup', emoji:'🥤', clue:'If I can spell pup, I can spell:'},
+  { base:'fox', target:'box', emoji:'📦', clue:'If I can spell fox, I can spell:'},
+  { base:'fig', target:'pig', emoji:'🐷', clue:'If I can spell fig, I can spell:'},
+  { base:'bug', target:'mug', emoji:'☕', clue:'If I can spell bug, I can spell:'},
+  { base:'cot', target:'pot', emoji:'🍲', clue:'If I can spell cot, I can spell:'},
+  { base:'hat', target:'rat', emoji:'🐀', clue:'If I can spell hat, I can spell:'}
+];
+
+const sheet = document.getElementById('sheet');
+
+function speakWord(word){
+  if(!('speechSynthesis' in window)) return;
+  const msg = new SpeechSynthesisUtterance(word);
+  msg.lang = 'en-GB';
+  msg.rate = 0.9;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(msg);
+}
+
+// Build cards
+ITEMS.forEach((item, i)=>{
+  const card = document.createElement('section');
+  card.className='card';
+  card.innerHTML = `
+    <div>
+      <div class="prompt">${item.clue}</div>
+      <div class="boxes" role="group" aria-label="three letter boxes">
+        ${[0,1,2].map(()=>'<div class="box"><input maxlength="1" inputmode="latin" aria-label="letter"></div>').join('')}
+      </div>
+      <div class="controls">
+        <button class="primary check">Check</button>
+        <button class="ghost reveal">Reveal</button>
+        <span class="result" aria-live="polite"></span>
+      </div>
+      
+    </div>
+    <div class="pic" aria-hidden="true">${item.emoji}</div>
+  `;
+
+  const inputs = [...card.querySelectorAll('input')];
+  inputs.forEach((inp,idx)=>{
+    inp.addEventListener('input',()=>{
+      inp.value = inp.value.replace(/[^a-zA-Z]/g,'').toUpperCase().slice(0,1);
+      if(inp.value && idx<2) inputs[idx+1].focus();
+    });
+    inp.addEventListener('keydown',e=>{ if(e.key==='Enter') check(); });
+  });
+
+  function guess(){ return inputs.map(i=>i.value.toLowerCase()).join(''); }
+  const res = card.querySelector('.result');
+
+  function check(){
+    const g = guess();
+    if(g.length<3){ res.textContent='Type 3 letters'; res.className='result bad'; return; }
+    const ok = g===item.target;
+    res.textContent = ok? `${g.toUpperCase()} ✓ Great!` : `${g.toUpperCase()} ✗ Try again`;
+    res.className = 'result ' + (ok? 'good':'bad');
+    if(ok) speakWord(g);
+  }
+
+  card.querySelector('.check').addEventListener('click',check);
+  card.querySelector('.reveal').addEventListener('click',()=>{
+    item.target.toUpperCase().split('').forEach((ch,idx)=>inputs[idx].value=ch);
+    res.textContent = `${item.target.toUpperCase()} (answer shown)`; res.className='result';
+    speakWord(item.target);
+  });
+
+  sheet.appendChild(card);
+});
+</script>
+</body>
+</html>
